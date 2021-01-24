@@ -52,15 +52,123 @@ When using a `MaterialApp`, the developer will specify a `theme` which is an ins
 
 So, getting back to the purpose of this section. If I create my own set of `ThemeData` for my new custom component, how can the developer using my component use the `Theme` to style it? Unfortunately, the Theming API doesn't allow ad hoc components to be added to it. This is a key side effect of the declarative nature of FLutter, resulting in all style attributes available for use in the `ThemeData` class only contains those widgets that are part of the standard Material widgets that ship with Flutter. There is no way for us to introduce our custom `ThemeData` into the Material `Theme` class.
 
-Instead, we are expected to provide our own `MyTheme` widget and `MyThemeData` class, and the developer is responsible for wrapping their widget tree with our class. This also results in an unruly nesting of theme data classes for each collection of widgets, or for each indivudal new widget you choose. The impact on some of the builtin niceties of Flutter are even more impacted. For example, the `AnimatedTheme` class knows about all of the standard theme data objects and can trigger a transition between the beginning and ending versions of these classes. The animation between colors and sizes is why changing a theme or modifying the theme mode from light to dark looks so beautiful on Flutter. However, the animation knows nothing about our custom theming properties, and there isn't a way to tie the animations of our custom `ThemeData` into the same mechanism. @todo: is this true? can extensions enable our custom theme data to be lerped alongside the standard attributes, or is the animationController exposed so we can use it?
+Instead, we are expected to provide our own `MyTheme` widget and `MyThemeData` class, and the developer is responsible for wrapping their widget tree with our class. This also results in an unruly nesting of theme data classes for each collection of widgets, or for each individual new widget you choose. The impact on some of the built-in niceties of Flutter are even more impacted. For example, the `AnimatedTheme` class knows about all of the standard theme data objects and can trigger a transition between the beginning and ending versions of these classes. The animation between colors and sizes is why changing a theme or modifying the theme mode from light to dark looks so beautiful on Flutter. However, the animation knows nothing about our custom theming properties, and there isn't a way to tie the animations of our custom `ThemeData` into the same mechanism. 
+@todo: is this true? can extensions enable our custom theme data to be lerped alongside the standard attributes, or is the animationController exposed so we can use it?
 
+Let's begin with a simplistic widget and the custom theme class we might expose to style it.
 
 ```dart
+class MyCircleTheme extends InheritedWidget {
+  final MyCircleThemeData data;
 
+  MyCircleTheme({Key key, this.data, Widget child})
+      : super(key: key, child: child);
 
+  static MyCircleThemeData of(BuildContext context) {
+    MyCircleTheme myCircleTheme =
+        context.dependOnInheritedWidgetOfExactType<MyCircleTheme>();
+    return myCircleTheme?.data ?? MyCircleThemeData();
+  }
+
+  @override
+  bool updateShouldNotify(MyCircleTheme oldWidget) {
+    return data != oldWidget.data;
+  }
+}
+
+class MyCircleThemeData {
+  final Color foregroundColor;
+  MyCircleThemeData({this.foregroundColor});
+}
+
+class MyCircle extends StatelessWidget {
+  final Color foregroundColor;
+
+  const MyCircle({Key key, this.foregroundColor}) : super(key: key);
+
+  Color _foregroundColor(context) {
+    ThemeData theme = Theme.of(context);
+    final bool isDark = theme.brightness == Brightness.dark;
+    // You may need the isDark property to determine values
+
+    var myCircleThemeData = MyCircleTheme.of(context);
+
+    return myCircleThemeData?.foregroundColor // the global theme color
+        ??
+        foregroundColor // the color passed in as a parameter
+        ?? // default color in case none are specified
+        (isDark ? Colors.green[100] : Colors.green[900]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Color foreground = _foregroundColor(context);
+
+    return Container(
+      width: 100,
+      height: 100,
+      decoration: BoxDecoration(color: foreground, shape: BoxShape.circle),
+    );
+  }
+}
 ```
 
-As it turns out, even the most simplistic support for `ThemeData`, there is a ton of complexity introduced in our code. Most of this is due to the permutations between several component states and the dozen or more styles that may be impacted by these state changes. We can also see that each of our `ThemeData` properties are lerped (animated) when any of these component states are triggered. We will cover component states in another section of this deep dive, but for now, let's pick apart some of the example.
+> **NOTE**
+> This is a very overly simplified example of using a theme for a single color property and it does not take component
+> states into consideration. Things will get a lot more complicated before we are through with our theming. We 
+> will cover component states in another section of this deep dive, but for now, let's pick apart the example.
+
+Given this component and approach to theming, there are three ways to style the foreground color of the circle.
+
+1. Use the color passed to the `MyCircle` instance as a constructor parameter
+2. Use a color specified in the `MyCircleTheme` which can be set at any level in the widget hierarchy
+3. Rely on a color setting hardcoded as the default value in the `MyCircle` widget
+
+These are the different ways to style the component, and the order shown is the order of precedence on how the final color is chosen.
+
+Let's take a look at how this looks in a usage example.
+
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(MyApp());
+
+class MyApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      theme: ThemeData.light().copyWith(),
+      home: MyCircleTheme(
+        data: MyCircleThemeData(
+          foregroundColor: Colors.orange,
+        ),
+        child: Scaffold(
+          body: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                MyCircle(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+```
+
+This usage example shows how the `MyCircleTheme` widget is added to the widget tree and an orange color is set for the `MyCircle` widget. Overall, this is pretty straightforward, but also a bit unwieldy. You can imagine what this might look like if you are leveraging the custom components of several different widgets each with its own theming approach. That's a lot of nesting of widgets, and this is a common "problem" with Flutter's declarative approach to UX. In practice, you would probably create an app-specific theme widget where you nest all of these theme sets into a single component. 
+
+But no matter how you choose to make the code less messy, we will have to do a lot more work to make our `ThemeData` more resilient. A ThemeData class should have the following characteristics.
+
+1. Your custom `ThemeData` class is immutable and should provide a set of default values. This is my interpretation and is a bit different than the code I demonstrated earlier. In the prior code sample, I assigned default color values in the widget class, because that is how some of the standard widgets do it. I don't see any reason for this, and I feel it makes more sense from an encapsulation standpoint to put the default values in the `ThemeData` class itself
+2. `ThemeData` implementations are immutable by practice. This requires us to provide a method that allows a developer to replace one or more of our style attributes without having to provide _all_ of the attributes
+3. Our class is a `const` and we have to provide an equality check and hashcode method.
+4. It is also responsible for us to implement proper Diagnostics for debug logging
+
+
+
 
 
 
