@@ -27,5 +27,41 @@ What I did well in my first attempt ... is not much. Other than creating a somew
 
 So the journey begins to learn more about the official and correct way to develop prosumer-grade widgets.
 
+<a name="theme_support"></a>
+# Theme Support
+
+At the beginning of 2020, the Flutter team began rethinking the way they managed theme data throughout the system. Their initial approach was showing its limitations and the ad hoc use of color and style was getting hard to maintain and use properly. A [new approach](https://docs.google.com/document/d/1kzIOQN4QYfVsc5lMZgy_A-FWGXBAJBMySGqZqsJytcE/edit?usp=sharing) was documented and efforts began to port the existing components. I'm not sure if all of the Material components are now using this approach, however, the ones I reviewed for this document are compliant.
+
+Based on this document, we have some new best practices
+
+* Widgets are responsible for defining their own Theme and ThemeData classes
+* These new classes are typically contained in a separate file than their components
+* The Theme is an Inherited widget that allows for discoverability by the widgets who will need their settings
+* The settings maintained in the ThemeData will contain the colors, sizing, and mouse cursor
+* Also included in the ThemeData are debug output, hashcode/equality checks and a lerp function
+
+Well, this is great for the standard set of widgets as these new ThemeData objects are stored alongside all of the other ThemeData objects representing each of the built-in widgets. But how does a third-party component expose its own theming support in a manner that is built into Flutter's established theming mechanism?
+
+## How do we utilize Theme and ThemeData
+
+Generally, developers creating an app in Flutter will use the `Theme` class which houses methods to modify most of the style attributes in the form of a `ThemeData` class. When a developer creates their `MaterialApp` instance, they will (usually) start with the light or dark version of the standard Material theme, and they will override specific properties to make global changes to a component throughout the application.
+
+`ThemeData` is the data structure which holds the various color schemes, text styles and size properties. `Theme` is a widget which acts as a holder of `ThemeData` for all descendants in the widget tree. These descendants can query the `Theme` class using the hierarchy lookup functionality to get a particular set of `ThemeData` properties.
+
+When using a `MaterialApp`, the developer will specify a `theme` which is an instance of `ThemeData`. They can also choose to provide a `darkTheme` representing the dark mode theme data. Behind the scenes, the `MaterialApp` will create an `AnimatedTheme` class and choose which set of theme data should be associated with the application based on the `ThemeMode` set on the application and the optional presence of a `darkTheme`.
+
+So, getting back to the purpose of this section. If I create my own set of `ThemeData` for my new custom component, how can the developer using my component use the `Theme` to style it. Unfortunately we can't; this is a cruel trick of Flutter and is partially due to the static nature of the Dart language. All style attributes available for use in the `ThemeData` class only contains those widgets that are part of the standard Material widgets that ship with Flutter. There is no way for us to introduce our custom `THemeData` into the Material `Theme` class.
+
+Instead, we are expected to provide our own `MyTheme` widget and `MyThemeData` class, and the developer is responsible for wrapping their widget tree with our class. Unfortunately, this causes a big problem with classes like `AnimatedTheme` widget. The `AnimatedTHeme` knows about all of the standard theme data objects, and can trigger a transition between the beginning and ending versions of these classes. However, the animation knows nothing about our custom theming properties. 
+@todo can extensions enable our custom theme data to be lerped alongside the standard attributes?
+
+
+```dart
+
+```
+
+
+
+
 
 
