@@ -162,10 +162,16 @@ This usage example shows how the `MyCircleTheme` widget is added to the widget t
 
 But no matter how you choose to make the code less messy, we will have to do a lot more work to make our `ThemeData` more resilient. A ThemeData class should have the following characteristics.
 
-1. Your custom `ThemeData` class is immutable and should provide a set of default values. This is my interpretation and is a bit different than the code I demonstrated earlier. In the prior code sample, I assigned default color values in the widget class, because that is how some of the standard widgets do it. I don't see any reason for this, and I feel it makes more sense from an encapsulation standpoint to put the default values in the `ThemeData` class itself
-2. `ThemeData` implementations are immutable by practice. This requires us to provide a method that allows a developer to replace one or more of our style attributes without having to provide _all_ of the attributes
-3. Our class is a `const` and we have to provide an equality check and hashcode method.
-4. It is also responsible for us to implement proper Diagnostics for debug logging
+1. `ThemeData` implementations are immutable by practice. This requires us to provide a method (e.g. `copyWith(…)`) that allows a developer to replace one or more of our style attributes without having to provide _all_ of the attributes
+2. Our class is a `const` and we have to provide an equality check and hashcode method.
+3. It is also responsible for us to implement proper Diagnostics for debug logging
+
+> **NOTE** 
+> I'm a bit surprised the default values for our custom `ThemeData` classes are not encapsulated in the `ThemeData` class itself. I suspect 
+> this would be the reasonable place to put default values, however much of the time the colors we choose to be default colors for our 
+> components will be based on the color scheme of the root `Theme` for the application. Getting access to this root `Theme` object is
+> accomplished using the `InheritedWidget` approach which means we need a `BuildContext` to perform the lookup, and a `context` is not
+> available in our custom `ThemeData` class.
 
 
 
